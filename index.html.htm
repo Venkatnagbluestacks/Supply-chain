@@ -1,0 +1,803 @@
+HTML = <!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Supply Chain</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Exo+2:wght@300;400;600&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+body{
+background:radial-gradient(ellipse at 50% 40%, #0d1b3e 0%, #060c1f 60%, #020509 100%);
+min-height:100vh;
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+font-family:‘Exo 2’,sans-serif;
+overflow:hidden;
+}
+
+/* starfield */
+body::before{
+content:’’;
+position:fixed;inset:0;
+background-image:
+radial-gradient(1px 1px at 15% 20%, rgba(255,255,255,.5) 0%, transparent 100%),
+radial-gradient(1px 1px at 35% 70%, rgba(255,255,255,.3) 0%, transparent 100%),
+radial-gradient(1px 1px at 55% 15%, rgba(255,255,255,.4) 0%, transparent 100%),
+radial-gradient(1px 1px at 75% 55%, rgba(255,255,255,.3) 0%, transparent 100%),
+radial-gradient(1px 1px at 90% 30%, rgba(255,255,255,.5) 0%, transparent 100%),
+radial-gradient(1px 1px at 10% 80%, rgba(255,255,255,.2) 0%, transparent 100%),
+radial-gradient(1px 1px at 60% 90%, rgba(255,255,255,.3) 0%, transparent 100%);
+pointer-events:none;z-index:0;
+}
+
+/* ───── SCENE ───── */
+.scene{
+position:relative;
+display:flex;
+flex-direction:column;
+align-items:center;
+z-index:1;
+}
+
+/* ───── STATUS BAR ───── */
+.status-bar{
+font-family:‘Orbitron’,monospace;
+font-size:11px;
+font-weight:600;
+letter-spacing:.18em;
+text-transform:uppercase;
+color:rgba(255,255,255,.4);
+padding:0 0 14px;
+text-align:center;
+}
+#statusText{color:#fff;text-shadow:0 0 14px currentColor;transition:color .3s;}
+
+/* ───── TRAVELLING PACKAGE ───── */
+#pkg{
+position:absolute;
+font-size:24px;
+top:0;left:0;
+z-index:200;
+pointer-events:none;
+filter:drop-shadow(0 0 12px rgba(255,220,80,1));
+transform:translate(-50%,-50%);
+opacity:0;
+}
+
+/* ───── CHAIN ROW ───── */
+.chain-wrapper{
+display:flex;
+align-items:center;
+justify-content:center;
+padding:20px 20px 30px;
+gap:0;
+flex-wrap:nowrap;
+}
+
+/* ───── STEP ───── */
+.step{
+display:flex;
+flex-direction:column;
+align-items:center;
+gap:10px;
+width:108px;
+flex-shrink:0;
+animation:stepIn .7s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes stepIn{from{opacity:0;transform:translateY(24px) scale(.8)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* stagger */
+.step:nth-child(1) {animation-delay:.05s}
+.step:nth-child(3) {animation-delay:.13s}
+.step:nth-child(5) {animation-delay:.21s}
+.step:nth-child(7) {animation-delay:.29s}
+.step:nth-child(9) {animation-delay:.37s}
+.step:nth-child(11){animation-delay:.45s}
+.step:nth-child(13){animation-delay:.53s}
+.step:nth-child(15){animation-delay:.61s}
+.step:nth-child(17){animation-delay:.69s}
+
+/* ───── ICON CARD ───── */
+.card{
+width:86px;height:86px;
+border-radius:20px;
+position:relative;
+display:flex;align-items:center;justify-content:center;
+overflow:visible;
+cursor:pointer;
+transition:transform .18s ease;
+}
+.card.hit{transform:scale(1.18) translateY(-4px)!important;}
+
+/* glassmorphism base */
+.card-inner{
+width:86px;height:86px;
+border-radius:20px;
+position:absolute;inset:0;
+background:var(–bg);
+border:1.5px solid var(–border-col);
+box-shadow:var(–glow), inset 0 1px 0 rgba(255,255,255,.12), 0 12px 28px rgba(0,0,0,.6);
+}
+
+/* 3D tilt on hover */
+.card:hover{transform:rotateX(8deg) rotateY(-8deg) scale(1.08);}
+
+/* the SVG sits on top */
+.card svg{position:relative;z-index:2;width:62px;height:62px;}
+
+.step-num{
+font-family:‘Orbitron’,monospace;
+font-size:8px;font-weight:600;
+letter-spacing:.2em;
+color:rgba(255,255,255,.2);
+text-transform:uppercase;
+}
+.step-label{
+font-family:‘Orbitron’,monospace;
+font-weight:600;font-size:8.5px;
+letter-spacing:.06em;
+text-align:center;
+text-transform:uppercase;
+line-height:1.4;
+color:var(–label-col);
+text-shadow:0 0 10px var(–label-col);
+}
+
+/* ───── STEP COLOUR THEMES ───── */
+.s1 .card-inner{–bg:linear-gradient(145deg,#0a1f45,#163a7a);–border-col:rgba(80,160,255,.5);–glow:0 0 22px rgba(60,130,255,.4);}
+.s1{–label-col:#7bbfff;}
+
+.s2 .card-inner{–bg:linear-gradient(145deg,#1e1800,#3d3000);–border-col:rgba(220,185,0,.5);–glow:0 0 22px rgba(210,175,0,.35);}
+.s2{–label-col:#ffd740;}
+
+.s3 .card-inner{–bg:linear-gradient(145deg,#072818,#0a4a28);–border-col:rgba(0,210,90,.45);–glow:0 0 22px rgba(0,200,80,.35);}
+.s3{–label-col:#33ff99;}
+
+.s4 .card-inner{–bg:linear-gradient(145deg,#1a072e,#380d60);–border-col:rgba(170,60,255,.5);–glow:0 0 22px rgba(160,50,255,.4);}
+.s4{–label-col:#cc66ff;}
+
+.s5 .card-inner{–bg:linear-gradient(145deg,#1e0900,#3d1600);–border-col:rgba(255,110,0,.5);–glow:0 0 22px rgba(255,100,0,.35);}
+.s5{–label-col:#ff8833;}
+
+.s6 .card-inner{–bg:linear-gradient(145deg,#001828,#003060);–border-col:rgba(0,180,255,.5);–glow:0 0 22px rgba(0,170,255,.4);}
+.s6{–label-col:#44ddff;}
+
+.s7 .card-inner{–bg:linear-gradient(145deg,#1e1000,#3a2000);–border-col:rgba(255,150,0,.5);–glow:0 0 22px rgba(255,140,0,.35);}
+.s7{–label-col:#ffaa33;}
+
+.s8 .card-inner{–bg:linear-gradient(145deg,#001c1c,#003838);–border-col:rgba(0,230,210,.45);–glow:0 0 22px rgba(0,220,200,.35);}
+.s8{–label-col:#44ffee;}
+
+.s9 .card-inner{–bg:linear-gradient(145deg,#1e0808,#3a1010);–border-col:rgba(255,60,90,.5);–glow:0 0 24px rgba(255,55,85,.45);}
+.s9{–label-col:#ff6688;}
+
+/* pulse glows */
+.s1 .card-inner{animation:glow1 3s ease-in-out infinite;}
+.s4 .card-inner{animation:glow4 2.5s ease-in-out infinite;}
+.s6 .card-inner{animation:glow6 3s ease-in-out infinite;}
+.s8 .card-inner{animation:glow8 2.8s ease-in-out infinite;}
+.s9 .card-inner{animation:glow9 3.2s ease-in-out infinite;}
+@keyframes glow1{0%,100%{box-shadow:0 0 20px rgba(60,130,255,.35),inset 0 1px 0 rgba(255,255,255,.12),0 12px 28px rgba(0,0,0,.6)}50%{box-shadow:0 0 38px rgba(60,130,255,.7),inset 0 1px 0 rgba(255,255,255,.12),0 12px 28px rgba(0,0,0,.6)}}
+@keyframes glow4{0%,100%{box-shadow:0 0 20px rgba(160,50,255,.35),inset 0 1px 0 rgba(255,255,255,.12),0 12px 28px rgba(0,0,0,.6)}50%{box-shadow:0 0 40px rgba(160,50,255,.75),inset 0 1px 0 rgba(255,255,255,.12),0 12px 28px rgba(0,0,0,.6)}}
+@keyframes glow6{0%,100%{box-shadow:0 0 20px rgba(0,170,255,.35),inset 0 1px 0 rgba(255,255,255,.12),0 12px 28px rgba(0,0,0,.6)}50%{box-shadow:0 0 38px rgba(0,170,255,.7),inset 0 1px 0 rgba(255,255,255,.12),0 12px 28px rgba(0,0,0,.6)}}
+@keyframes glow8{0%,100%{box-shadow:0 0 20px rgba(0,220,200,.3),inset 0 1px 0 rgba(255,255,255,.12),0 12px 28px rgba(0,0,0,.6)}50%{box-shadow:0 0 38px rgba(0,220,200,.65),inset 0 1px 0 rgba(255,255,255,.12),0 12px 28px rgba(0,0,0,.6)}}
+@keyframes glow9{0%,100%{box-shadow:0 0 22px rgba(255,55,85,.4),inset 0 1px 0 rgba(255,255,255,.12),0 12px 28px rgba(0,0,0,.6)}50%{box-shadow:0 0 44px rgba(255,55,85,.75),inset 0 1px 0 rgba(255,255,255,.12),0 12px 28px rgba(0,0,0,.6)}}
+
+/* ───── CONNECTOR ───── */
+.connector{
+width:32px;flex-shrink:0;
+display:flex;align-items:center;justify-content:center;
+margin-top:-28px;
+animation:connIn .4s ease both;
+}
+@keyframes connIn{from{opacity:0}to{opacity:1}}
+.connector svg{width:32px;height:12px;overflow:visible;}
+.aline{stroke-dasharray:4 3;animation:dashFlow 1s linear infinite;}
+@keyframes dashFlow{to{stroke-dashoffset:-28}}
+
+/* particle dots */
+.pt{r:2;animation:ptTravel 1.3s linear infinite;}
+.pt:nth-child(2){animation-delay:-.43s}
+.pt:nth-child(3){animation-delay:-.86s}
+@keyframes ptTravel{0%{cx:2;opacity:0}10%{opacity:1}90%{opacity:1}100%{cx:30;opacity:0}}
+
+/* ───── 3-D SVG ANIMATION HELPERS ───── */
+
+/* Warehouse: shimmer on windows */
+.wh-window{animation:whShimmer 2.5s ease-in-out infinite;}
+@keyframes whShimmer{0%,100%{opacity:.3}50%{opacity:.85}}
+
+/* Truck: body rock */
+.truck-3d{animation:truckRock 1.8s ease-in-out infinite;transform-origin:50% 80%;}
+@keyframes truckRock{0%,100%{transform:translateX(0) rotate(0deg)}40%{transform:translateX(3px) rotate(.6deg)}70%{transform:translateX(-1px) rotate(-.3deg)}}
+.wheel3d{animation:wheelSpin .7s linear infinite;transform-origin:center;}
+@keyframes wheelSpin{to{transform:rotate(360deg)}}
+
+/* Lab: door open/close */
+.lab-door{animation:labDoor 3s ease-in-out infinite;transform-origin:10% 50%;}
+@keyframes labDoor{0%,40%,100%{transform:scaleX(1)}50%,85%{transform:scaleX(.1)}}
+
+/* Worker: arm swing */
+.wk-arm{animation:wkArm 1.1s ease-in-out infinite;transform-origin:48% 35%;}
+@keyframes wkArm{0%,100%{transform:rotate(0deg)}45%{transform:rotate(22deg)}}
+
+/* Gears: spin */
+.gear3d-a{animation:gearA 2.5s linear infinite;transform-origin:center;}
+.gear3d-b{animation:gearA 2.5s linear infinite reverse;transform-origin:center;}
+@keyframes gearA{to{transform:rotate(360deg)}}
+
+/* Box lid open/close */
+.box3d-lid{animation:boxLid 2s ease-in-out infinite;transform-origin:50% 100%;}
+@keyframes boxLid{0%,100%{transform:rotateX(0deg)}40%,60%{transform:rotateX(-40deg)}}
+
+/* Logistics truck: bounce */
+.log3d{animation:logBounce 1.4s ease-in-out infinite;}
+@keyframes logBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+
+/* Plane: float */
+.plane3d{animation:planeFloat 2.2s ease-in-out infinite;}
+@keyframes planeFloat{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-6px) rotate(2deg)}}
+
+/* Customer: jump */
+.cust3d{animation:custJump 2s ease-in-out infinite;}
+@keyframes custJump{0%,100%{transform:translateY(0)}45%{transform:translateY(-6px)}}
+.check3d{animation:checkPop 2s ease-in-out infinite;transform-origin:center;}
+@keyframes checkPop{0%,50%,100%{transform:scale(1)}70%{transform:scale(1.35)}}
+
+</style>
+</head>
+<body>
+
+<div class="scene">
+  <div class="status-bar">📦 &nbsp;<span id="statusText">Supply chain active…</span></div>
+  <div id="pkg">📦</div>
+
+  <div class="chain-wrapper" id="chain">
+
+```
+<!-- ═══ 1. WAREHOUSE ═══ -->
+<div class="step s1" data-label="Goods in Warehouse">
+  <div class="step-num">01</div>
+  <div class="card" id="box0">
+    <div class="card-inner"></div>
+    <!-- 3D isometric warehouse -->
+    <svg viewBox="0 0 62 62" fill="none">
+      <!-- Shadow -->
+      <ellipse cx="31" cy="56" rx="20" ry="4" fill="rgba(0,0,0,.4)"/>
+      <!-- Back wall -->
+      <polygon points="10,38 31,26 52,38 52,54 10,54" fill="#1a3a7a"/>
+      <!-- Left face (darker) -->
+      <polygon points="10,38 31,26 31,44 10,54" fill="#0e2456"/>
+      <!-- Right face -->
+      <polygon points="52,38 31,26 31,44 52,54" fill="#2050a8"/>
+      <!-- Roof left -->
+      <polygon points="10,38 31,24 31,26 10,40" fill="#3060c0"/>
+      <!-- Roof right -->
+      <polygon points="52,38 31,24 31,26 52,40" fill="#1a40a0"/>
+      <!-- Roof ridge -->
+      <line x1="31" y1="24" x2="31" y2="26" stroke="#6aabff" stroke-width="1"/>
+      <!-- Windows left face -->
+      <rect x="13" y="40" width="7" height="6" rx=".5" fill="#4a80ff" opacity=".5" class="wh-window"/>
+      <rect x="22" y="38" width="7" height="5" rx=".5" fill="#4a80ff" opacity=".3" class="wh-window" style="animation-delay:-.8s"/>
+      <!-- Door center -->
+      <rect x="26" y="46" width="10" height="8" rx="1" fill="#0a1a40"/>
+      <line x1="31" y1="46" x2="31" y2="54" stroke="#3060c0" stroke-width=".8"/>
+      <!-- Shelf boxes (right face) -->
+      <rect x="34" y="40" width="6" height="4" rx=".5" fill="#4a7ad5"/>
+      <rect x="41" y="42" width="6" height="4" rx=".5" fill="#3a60c0"/>
+      <rect x="34" y="45" width="5" height="3" rx=".5" fill="#5a8adf"/>
+      <!-- Highlight edge -->
+      <line x1="31" y1="26" x2="31" y2="44" stroke="rgba(100,160,255,.4)" stroke-width=".8"/>
+      <line x1="10" y1="38" x2="52" y2="38" stroke="rgba(100,160,255,.2)" stroke-width=".5"/>
+    </svg>
+  </div>
+  <div class="step-label">Warehouse</div>
+</div>
+
+<div class="connector"><svg viewBox="0 0 32 12">
+  <line x1="2" y1="6" x2="28" y2="6" stroke="#ffd740" stroke-width="1.5" class="aline" stroke-dasharray="4 3"/>
+  <circle cy="6" fill="#ffd740" class="pt"/><circle cy="6" fill="#ffd740" class="pt"/><circle cy="6" fill="#ffd740" class="pt"/>
+  <polygon points="28,3.5 32,6 28,8.5" fill="#ffd740"/>
+</svg></div>
+
+<!-- ═══ 2. INBOUND TRUCK ═══ -->
+<div class="step s2" data-label="Inbound Transport">
+  <div class="step-num">02</div>
+  <div class="card" id="box1">
+    <div class="card-inner"></div>
+    <svg viewBox="0 0 62 62" fill="none">
+      <ellipse cx="31" cy="57" rx="22" ry="3.5" fill="rgba(0,0,0,.4)"/>
+      <g class="truck-3d">
+        <!-- Cargo box (isometric left face) -->
+        <polygon points="6,28 22,20 22,44 6,52" fill="#2a2000"/>
+        <!-- Cargo box top -->
+        <polygon points="6,28 22,20 38,28 22,36" fill="#4a3800"/>
+        <!-- Cargo box right face -->
+        <polygon points="22,20 38,28 38,44 22,44" fill="#3a2c00"/>
+        <!-- Cab left -->
+        <polygon points="38,28 48,23 48,44 38,44" fill="#3a2c00"/>
+        <!-- Cab top -->
+        <polygon points="38,28 48,23 54,28 44,33" fill="#5a4400"/>
+        <!-- Cab right -->
+        <polygon points="48,23 54,28 54,44 48,44" fill="#4a3800"/>
+        <!-- Windshield -->
+        <polygon points="48,23 54,28 54,34 48,30" fill="#d4b800" opacity=".3"/>
+        <!-- Headlight -->
+        <circle cx="52" cy="40" r="2" fill="#ffd740" opacity=".8">
+          <animate attributeName="opacity" values=".8;.4;.8" dur=".9s" repeatCount="indefinite"/>
+        </circle>
+        <!-- Stripe on cargo -->
+        <line x1="6" y1="36" x2="22" y2="28" stroke="#d4b800" stroke-width=".8" opacity=".4"/>
+        <line x1="22" y1="36" x2="38" y2="44" stroke="#d4b800" stroke-width=".8" opacity=".3"/>
+        <!-- Arrow -->
+        <path d="M10 36 L14 40 L10 44" stroke="#ffd740" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+      </g>
+      <!-- Wheels -->
+      <g class="wheel3d"><circle cx="14" cy="49" r="5" fill="#1a1400" stroke="#d4b800" stroke-width="1.2"/><circle cx="14" cy="49" r="2" fill="#d4b800"/></g>
+      <g class="wheel3d" style="animation-delay:-.3s"><circle cx="44" cy="49" r="5" fill="#1a1400" stroke="#d4b800" stroke-width="1.2"/><circle cx="44" cy="49" r="2" fill="#d4b800"/></g>
+      <!-- Road line -->
+      <line x1="2" y1="54" x2="60" y2="54" stroke="#d4b800" stroke-width=".5" opacity=".2" stroke-dasharray="5 4"/>
+    </svg>
+  </div>
+  <div class="step-label">Inbound<br>Transport</div>
+</div>
+
+<div class="connector"><svg viewBox="0 0 32 12">
+  <line x1="2" y1="6" x2="28" y2="6" stroke="#33ff99" stroke-width="1.5" class="aline" stroke-dasharray="4 3"/>
+  <circle cy="6" fill="#33ff99" class="pt"/><circle cy="6" fill="#33ff99" class="pt"/><circle cy="6" fill="#33ff99" class="pt"/>
+  <polygon points="28,3.5 32,6 28,8.5" fill="#33ff99"/>
+</svg></div>
+
+<!-- ═══ 3. LAB RECEIVE ═══ -->
+<div class="step s3" data-label="Received at Lab">
+  <div class="step-num">03</div>
+  <div class="card" id="box2">
+    <div class="card-inner"></div>
+    <svg viewBox="0 0 62 62" fill="none">
+      <ellipse cx="31" cy="56" rx="20" ry="3.5" fill="rgba(0,0,0,.4)"/>
+      <!-- Building left face -->
+      <polygon points="8,38 28,28 28,52 8,52" fill="#052a14"/>
+      <!-- Building top -->
+      <polygon points="8,38 28,28 44,36 24,46" fill="#0a4020"/>
+      <!-- Building right face -->
+      <polygon points="28,28 44,36 44,52 28,52" fill="#083820"/>
+      <!-- Roof strip -->
+      <polygon points="8,36 28,26 44,34 24,44" fill="#0e5228" opacity=".6"/>
+      <!-- Windows left -->
+      <rect x="11" y="40" width="6" height="5" rx=".5" fill="#00c864" opacity=".4" class="wh-window"/>
+      <rect x="19" y="38" width="6" height="4" rx=".5" fill="#00c864" opacity=".25" class="wh-window" style="animation-delay:-1s"/>
+      <!-- Windows right -->
+      <rect x="30" y="38" width="6" height="5" rx=".5" fill="#00c864" opacity=".3" class="wh-window" style="animation-delay:-.5s"/>
+      <!-- Door -->
+      <g class="lab-door">
+        <rect x="22" y="44" width="8" height="8" rx=".8" fill="#041a0e"/>
+        <line x1="26" y1="44" x2="26" y2="52" stroke="#00c864" stroke-width=".7" opacity=".6"/>
+      </g>
+      <!-- Cross/medical symbol -->
+      <rect x="33" y="30" width="8" height="2.5" rx=".5" fill="#00e87a" opacity=".8"/>
+      <rect x="36" y="27.5" width="2.5" height="7" rx=".5" fill="#00e87a" opacity=".8"/>
+      <!-- Scan beam -->
+      <line x1="8" y1="50" x2="28" y2="40" stroke="#00ff88" stroke-width=".8" opacity=".3">
+        <animate attributeName="opacity" values=".3;.8;.3" dur="1.4s" repeatCount="indefinite"/>
+      </line>
+      <!-- Highlight edge -->
+      <line x1="28" y1="28" x2="28" y2="52" stroke="rgba(0,200,80,.3)" stroke-width=".8"/>
+    </svg>
+  </div>
+  <div class="step-label">Lab<br>Receive</div>
+</div>
+
+<div class="connector"><svg viewBox="0 0 32 12">
+  <line x1="2" y1="6" x2="28" y2="6" stroke="#cc66ff" stroke-width="1.5" class="aline" stroke-dasharray="4 3"/>
+  <circle cy="6" fill="#cc66ff" class="pt"/><circle cy="6" fill="#cc66ff" class="pt"/><circle cy="6" fill="#cc66ff" class="pt"/>
+  <polygon points="28,3.5 32,6 28,8.5" fill="#cc66ff"/>
+</svg></div>
+
+<!-- ═══ 4. WORKER ═══ -->
+<div class="step s4" data-label="Assigned to Worker">
+  <div class="step-num">04</div>
+  <div class="card" id="box3">
+    <div class="card-inner"></div>
+    <svg viewBox="0 0 62 62" fill="none">
+      <ellipse cx="31" cy="57" rx="14" ry="3" fill="rgba(0,0,0,.4)"/>
+      <!-- Shadow under feet -->
+      <!-- Lab coat body — 3D shading -->
+      <!-- Torso right face -->
+      <polygon points="28,32 36,28 36,50 28,54" fill="#2a0a4a"/>
+      <!-- Torso front -->
+      <polygon points="20,36 28,32 28,54 20,58" fill="#3c1060"/>
+      <!-- Torso top (shoulder) -->
+      <polygon points="20,36 28,32 36,28 28,32" fill="#4a1878"/>
+      <!-- Head -->
+      <circle cx="31" cy="20" r="8" fill="#3c1060" stroke="#aa44ff" stroke-width="1.2"/>
+      <!-- Helmet/hard hat -->
+      <path d="M22,20 Q22,12 31,12 Q40,12 40,20" fill="#aa44ff" opacity=".5"/>
+      <!-- Face visor -->
+      <rect x="25" y="17" width="12" height="5" rx="2" fill="#cc66ff" opacity=".25"/>
+      <!-- Eyes -->
+      <circle cx="28" cy="19" r="1.2" fill="#cc77ff"/>
+      <circle cx="34" cy="19" r="1.2" fill="#cc77ff"/>
+      <!-- Arm swinging with item -->
+      <g class="wk-arm">
+        <line x1="20" y1="38" x2="10" y2="46" stroke="#aa44ff" stroke-width="3" stroke-linecap="round"/>
+        <!-- Holding box -->
+        <polygon points="5,44 11,41 14,44 8,47" fill="#aa44ff" opacity=".7"/>
+      </g>
+      <!-- Other arm -->
+      <line x1="28" y1="36" x2="38" y2="42" stroke="#aa44ff" stroke-width="3" stroke-linecap="round"/>
+      <!-- Collar detail -->
+      <line x1="28" y1="32" x2="27" y2="40" stroke="#cc66ff" stroke-width=".8" opacity=".5"/>
+      <!-- Name badge -->
+      <rect x="21" y="40" width="5" height="4" rx=".5" fill="#4a1878" stroke="#cc66ff" stroke-width=".6"/>
+    </svg>
+  </div>
+  <div class="step-label">Worker<br>Assigned</div>
+</div>
+
+<div class="connector"><svg viewBox="0 0 32 12">
+  <line x1="2" y1="6" x2="28" y2="6" stroke="#ff8833" stroke-width="1.5" class="aline" stroke-dasharray="4 3"/>
+  <circle cy="6" fill="#ff8833" class="pt"/><circle cy="6" fill="#ff8833" class="pt"/><circle cy="6" fill="#ff8833" class="pt"/>
+  <polygon points="28,3.5 32,6 28,8.5" fill="#ff8833"/>
+</svg></div>
+
+<!-- ═══ 5. PROCESSING (GEARS) ═══ -->
+<div class="step s5" data-label="Being Processed">
+  <div class="step-num">05</div>
+  <div class="card" id="box4">
+    <div class="card-inner"></div>
+    <svg viewBox="0 0 62 62" fill="none">
+      <ellipse cx="31" cy="57" rx="18" ry="3" fill="rgba(0,0,0,.4)"/>
+      <!-- Machine base -->
+      <polygon points="10,48 31,40 52,48 52,56 10,56" fill="#200800"/>
+      <polygon points="10,48 31,40 31,44 10,52" fill="#160500"/>
+      <polygon points="52,48 31,40 31,44 52,52" fill="#2a1000"/>
+      <!-- Big 3D gear -->
+      <g class="gear3d-a" style="transform-origin:26px 28px">
+        <!-- Gear body with depth illusion -->
+        <circle cx="26" cy="28" r="13" fill="#2a1000" stroke="#ff7700" stroke-width="1.5"/>
+        <circle cx="26" cy="28" r="8" fill="#1a0800" stroke="#ff7700" stroke-width="1"/>
+        <circle cx="26" cy="28" r="3" fill="#ff5500" opacity=".6"/>
+        <!-- Teeth -->
+        <rect x="24" y="13" width="4" height="4" rx=".5" fill="#ff7700" transform="rotate(0,26,28)"/>
+        <rect x="24" y="13" width="4" height="4" rx=".5" fill="#ff7700" transform="rotate(45,26,28)"/>
+        <rect x="24" y="13" width="4" height="4" rx=".5" fill="#ff7700" transform="rotate(90,26,28)"/>
+        <rect x="24" y="13" width="4" height="4" rx=".5" fill="#ff7700" transform="rotate(135,26,28)"/>
+        <rect x="24" y="13" width="4" height="4" rx=".5" fill="#ff7700" transform="rotate(180,26,28)"/>
+        <rect x="24" y="13" width="4" height="4" rx=".5" fill="#ff7700" transform="rotate(225,26,28)"/>
+        <rect x="24" y="13" width="4" height="4" rx=".5" fill="#ff7700" transform="rotate(270,26,28)"/>
+        <rect x="24" y="13" width="4" height="4" rx=".5" fill="#ff7700" transform="rotate(315,26,28)"/>
+        <!-- Highlight sheen -->
+        <path d="M18,20 Q22,16 28,18" stroke="rgba(255,180,80,.5)" stroke-width="1.5" fill="none"/>
+      </g>
+      <!-- Small gear -->
+      <g class="gear3d-b" style="transform-origin:44px 38px">
+        <circle cx="44" cy="38" r="9" fill="#2a1000" stroke="#ff9944" stroke-width="1.2"/>
+        <circle cx="44" cy="38" r="5" fill="#1a0800" stroke="#ff9944" stroke-width=".8"/>
+        <circle cx="44" cy="38" r="2" fill="#ff7722" opacity=".6"/>
+        <rect x="42" y="27" width="3.5" height="3.5" rx=".4" fill="#ff9944" transform="rotate(0,44,38)"/>
+        <rect x="42" y="27" width="3.5" height="3.5" rx=".4" fill="#ff9944" transform="rotate(60,44,38)"/>
+        <rect x="42" y="27" width="3.5" height="3.5" rx=".4" fill="#ff9944" transform="rotate(120,44,38)"/>
+        <rect x="42" y="27" width="3.5" height="3.5" rx=".4" fill="#ff9944" transform="rotate(180,44,38)"/>
+        <rect x="42" y="27" width="3.5" height="3.5" rx=".4" fill="#ff9944" transform="rotate(240,44,38)"/>
+        <rect x="42" y="27" width="3.5" height="3.5" rx=".4" fill="#ff9944" transform="rotate(300,44,38)"/>
+      </g>
+      <!-- Sparks -->
+      <circle cx="37" cy="32" r="2" fill="#ffdd00">
+        <animate attributeName="r" values="2;3.5;1.5;2" dur=".7s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values=".9;.3;.9" dur=".7s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="34" cy="36" r="1.2" fill="#ff8800">
+        <animate attributeName="r" values="1.2;2.2;.8;1.2" dur=".5s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values=".7;.2;.7" dur=".5s" repeatCount="indefinite"/>
+      </circle>
+    </svg>
+  </div>
+  <div class="step-label">Processing</div>
+</div>
+
+<div class="connector"><svg viewBox="0 0 32 12">
+  <line x1="2" y1="6" x2="28" y2="6" stroke="#44ddff" stroke-width="1.5" class="aline" stroke-dasharray="4 3"/>
+  <circle cy="6" fill="#44ddff" class="pt"/><circle cy="6" fill="#44ddff" class="pt"/><circle cy="6" fill="#44ddff" class="pt"/>
+  <polygon points="28,3.5 32,6 28,8.5" fill="#44ddff"/>
+</svg></div>
+
+<!-- ═══ 6. PACKING BOX ═══ -->
+<div class="step s6" data-label="Packing the Order">
+  <div class="step-num">06</div>
+  <div class="card" id="box5">
+    <div class="card-inner"></div>
+    <svg viewBox="0 0 62 62" fill="none">
+      <ellipse cx="31" cy="56" rx="18" ry="3.5" fill="rgba(0,0,0,.4)"/>
+      <!-- Box bottom-left face -->
+      <polygon points="10,36 31,26 31,50 10,56" fill="#001828"/>
+      <!-- Box bottom-right face -->
+      <polygon points="52,36 31,26 31,50 52,56" fill="#003060"/>
+      <!-- Box bottom top face -->
+      <polygon points="10,36 31,26 52,36 31,46" fill="#00214a"/>
+      <!-- Lid (animated) -->
+      <g class="box3d-lid">
+        <!-- Lid left -->
+        <polygon points="10,34 31,24 31,26 10,36" fill="#0040a0"/>
+        <!-- Lid right -->
+        <polygon points="52,34 31,24 31,26 52,36" fill="#0030c0"/>
+        <!-- Lid top -->
+        <polygon points="10,34 31,22 52,34 31,44" fill="#0050b8"/>
+      </g>
+      <!-- Tape stripe left face -->
+      <line x1="20.5" y1="28" x2="20.5" y2="53" stroke="#44ddff" stroke-width="1.5" opacity=".6"/>
+      <!-- Tape stripe top -->
+      <line x1="10" y1="36" x2="31" y2="26" stroke="#44ddff" stroke-width="1" opacity=".4"/>
+      <!-- Shipping label right face -->
+      <rect x="34" y="34" width="12" height="9" rx=".8" fill="#001830" stroke="#44ddff" stroke-width=".8"/>
+      <line x1="35" y1="37" x2="45" y2="37" stroke="#44ddff" stroke-width=".7" opacity=".7"/>
+      <line x1="35" y1="39.5" x2="43" y2="39.5" stroke="#44ddff" stroke-width=".7" opacity=".5"/>
+      <line x1="35" y1="42" x2="41" y2="42" stroke="#44ddff" stroke-width=".7" opacity=".4"/>
+      <!-- Highlight edge -->
+      <line x1="31" y1="26" x2="31" y2="50" stroke="rgba(0,180,255,.4)" stroke-width=".8"/>
+      <line x1="10" y1="36" x2="52" y2="36" stroke="rgba(0,180,255,.2)" stroke-width=".5"/>
+    </svg>
+  </div>
+  <div class="step-label">Packing</div>
+</div>
+
+<div class="connector"><svg viewBox="0 0 32 12">
+  <line x1="2" y1="6" x2="28" y2="6" stroke="#ffaa33" stroke-width="1.5" class="aline" stroke-dasharray="4 3"/>
+  <circle cy="6" fill="#ffaa33" class="pt"/><circle cy="6" fill="#ffaa33" class="pt"/><circle cy="6" fill="#ffaa33" class="pt"/>
+  <polygon points="28,3.5 32,6 28,8.5" fill="#ffaa33"/>
+</svg></div>
+
+<!-- ═══ 7. LOGISTICS TRUCK ═══ -->
+<div class="step s7" data-label="Logistics Pickup">
+  <div class="step-num">07</div>
+  <div class="card" id="box6">
+    <div class="card-inner"></div>
+    <svg viewBox="0 0 62 62" fill="none">
+      <ellipse cx="31" cy="57" rx="24" ry="3.5" fill="rgba(0,0,0,.4)"/>
+      <g class="log3d">
+        <!-- Cargo -->
+        <polygon points="4,28 20,20 20,44 4,52" fill="#1e1000"/>
+        <polygon points="4,28 20,20 40,28 24,36" fill="#3a2200"/>
+        <polygon points="20,20 40,28 40,44 20,44" fill="#2a1800"/>
+        <!-- Cab -->
+        <polygon points="40,28 50,22 50,44 40,44" fill="#2a1800"/>
+        <polygon points="40,28 50,22 56,26 46,32" fill="#3e2800"/>
+        <polygon points="50,22 56,26 56,44 50,44" fill="#3a2400"/>
+        <!-- Windshield -->
+        <polygon points="50,22 56,26 56,33 50,28" fill="#ff9500" opacity=".25"/>
+        <!-- Headlight -->
+        <circle cx="54" cy="40" r="2.5" fill="#ffcc00" opacity=".85">
+          <animate attributeName="opacity" values=".85;.4;.85" dur="1.1s" repeatCount="indefinite"/>
+        </circle>
+        <!-- Cargo pattern -->
+        <line x1="4" y1="36" x2="20" y2="28" stroke="#ff9500" stroke-width=".7" opacity=".4"/>
+        <rect x="6" y="25" width="5" height="4" rx=".4" fill="#ff9500" opacity=".2"/>
+        <rect x="12" y="23" width="5" height="4" rx=".4" fill="#ff9500" opacity=".2"/>
+        <!-- Flame exhaust -->
+        <circle cx="6" cy="50" r="1.5" fill="#ff6600" opacity=".6">
+          <animate attributeName="r" values="1.5;2.5;1" dur=".4s" repeatCount="indefinite"/>
+        </circle>
+      </g>
+      <!-- Wheels -->
+      <g class="wheel3d"><circle cx="12" cy="50" r="5.5" fill="#120900" stroke="#ff9500" stroke-width="1.2"/><circle cx="12" cy="50" r="2.2" fill="#ff9500"/></g>
+      <g class="wheel3d" style="animation-delay:-.2s"><circle cx="30" cy="50" r="5.5" fill="#120900" stroke="#ff9500" stroke-width="1.2"/><circle cx="30" cy="50" r="2.2" fill="#ff9500"/></g>
+      <g class="wheel3d" style="animation-delay:-.4s"><circle cx="48" cy="50" r="5" fill="#120900" stroke="#ff9500" stroke-width="1.2"/><circle cx="48" cy="50" r="2" fill="#ff9500"/></g>
+      <!-- Road -->
+      <line x1="2" y1="55" x2="60" y2="55" stroke="#ff9500" stroke-width=".5" opacity=".15" stroke-dasharray="6 4"/>
+    </svg>
+  </div>
+  <div class="step-label">Logistics<br>Pickup</div>
+</div>
+
+<div class="connector"><svg viewBox="0 0 32 12">
+  <line x1="2" y1="6" x2="28" y2="6" stroke="#44ffee" stroke-width="1.5" class="aline" stroke-dasharray="4 3"/>
+  <circle cy="6" fill="#44ffee" class="pt"/><circle cy="6" fill="#44ffee" class="pt"/><circle cy="6" fill="#44ffee" class="pt"/>
+  <polygon points="28,3.5 32,6 28,8.5" fill="#44ffee"/>
+</svg></div>
+
+<!-- ═══ 8. SHIPPING PLANE ═══ -->
+<div class="step s8" data-label="Out for Shipping ✈️">
+  <div class="step-num">08</div>
+  <div class="card" id="box7">
+    <div class="card-inner"></div>
+    <svg viewBox="0 0 62 62" fill="none">
+      <g class="plane3d">
+        <!-- Fuselage bottom shading -->
+        <ellipse cx="31" cy="33" rx="22" ry="6" fill="#003030" opacity=".5"/>
+        <!-- Fuselage body top -->
+        <ellipse cx="31" cy="30" rx="22" ry="5.5" fill="#004a4a" stroke="#00ddcc" stroke-width="1.2"/>
+        <!-- Fuselage side depth -->
+        <ellipse cx="31" cy="33" rx="22" ry="5.5" fill="#003838"/>
+        <!-- Wing left (lower) -->
+        <polygon points="24,32 8,50 16,46 22,36" fill="#005050"/>
+        <polygon points="24,32 8,50 9,48 23,33" fill="#006060" opacity=".6"/>
+        <!-- Wing right (lower) -->
+        <polygon points="38,32 54,50 46,46 40,36" fill="#005050"/>
+        <polygon points="38,32 54,50 53,48 39,33" fill="#006060" opacity=".6"/>
+        <!-- Tail -->
+        <polygon points="9,30 9,22 15,28" fill="#004444" stroke="#00ddcc" stroke-width=".8"/>
+        <!-- Winglet tips -->
+        <line x1="8" y1="50" x2="10" y2="46" stroke="#00ddcc" stroke-width="1.2"/>
+        <line x1="54" y1="50" x2="52" y2="46" stroke="#00ddcc" stroke-width="1.2"/>
+        <!-- Windows -->
+        <circle cx="20" cy="29" r="1.8" fill="#00ddcc" opacity=".5"/>
+        <circle cx="26" cy="28" r="1.8" fill="#00ddcc" opacity=".5"/>
+        <circle cx="32" cy="28" r="1.8" fill="#00ddcc" opacity=".5"/>
+        <circle cx="38" cy="29" r="1.8" fill="#00ddcc" opacity=".4"/>
+        <!-- Nose cone shine -->
+        <path d="M50,30 Q57,30 53,30" stroke="#00ffee" stroke-width=".8" fill="none"/>
+        <!-- Engine pods -->
+        <ellipse cx="22" cy="34" rx="4" ry="2" fill="#003030" stroke="#00ddcc" stroke-width=".7"/>
+        <ellipse cx="40" cy="34" rx="4" ry="2" fill="#003030" stroke="#00ddcc" stroke-width=".7"/>
+        <!-- Engine thrust glow -->
+        <ellipse cx="17" cy="34" rx="2.5" ry="1.5" fill="#00ddcc" opacity=".4">
+          <animate attributeName="opacity" values=".4;.9;.4" dur=".6s" repeatCount="indefinite"/>
+        </ellipse>
+        <ellipse cx="35" cy="34" rx="2.5" ry="1.5" fill="#00ddcc" opacity=".4">
+          <animate attributeName="opacity" values=".4;.9;.4" dur=".6s" repeatCount="indefinite" begin=".2s"/>
+        </ellipse>
+      </g>
+      <!-- Speed trails -->
+      <line x1="2" y1="30" x2="14" y2="30" stroke="#00ddcc" stroke-width="1" opacity=".4" stroke-dasharray="3 3">
+        <animate attributeName="opacity" values=".4;.1;.4" dur="1s" repeatCount="indefinite"/>
+      </line>
+      <line x1="2" y1="34" x2="10" y2="34" stroke="#00ddcc" stroke-width=".8" opacity=".3" stroke-dasharray="3 4">
+        <animate attributeName="opacity" values=".3;.7;.3" dur=".8s" repeatCount="indefinite"/>
+      </line>
+      <!-- Stars -->
+      <circle cx="55" cy="12" r="1.2" fill="#00ffee" opacity=".6"><animate attributeName="opacity" values=".6;1;.6" dur="1.5s" repeatCount="indefinite"/></circle>
+      <circle cx="58" cy="20" r=".8" fill="#00ddcc" opacity=".4"><animate attributeName="opacity" values=".4;.8;.4" dur="2s" repeatCount="indefinite"/></circle>
+      <circle cx="52" cy="17" r=".6" fill="#44ffee" opacity=".5"><animate attributeName="opacity" values=".5;1;.5" dur="1.2s" repeatCount="indefinite"/></circle>
+    </svg>
+  </div>
+  <div class="step-label">Shipping</div>
+</div>
+
+<div class="connector"><svg viewBox="0 0 32 12">
+  <line x1="2" y1="6" x2="28" y2="6" stroke="#ff6688" stroke-width="1.5" class="aline" stroke-dasharray="4 3"/>
+  <circle cy="6" fill="#ff6688" class="pt"/><circle cy="6" fill="#ff6688" class="pt"/><circle cy="6" fill="#ff6688" class="pt"/>
+  <polygon points="28,3.5 32,6 28,8.5" fill="#ff6688"/>
+</svg></div>
+
+<!-- ═══ 9. CUSTOMER ═══ -->
+<div class="step s9" data-label="Delivered! Customer Happy 🎉">
+  <div class="step-num">09</div>
+  <div class="card" id="box8">
+    <div class="card-inner"></div>
+    <svg viewBox="0 0 62 62" fill="none">
+      <ellipse cx="31" cy="57" rx="14" ry="3" fill="rgba(0,0,0,.4)"/>
+      <g class="cust3d">
+        <!-- Body (3D coat) -->
+        <polygon points="24,36 34,32 34,54 24,58" fill="#2a0808"/>
+        <polygon points="18,40 24,36 24,58 18,62" fill="#200606"/>
+        <polygon points="18,40 24,36 34,32 28,36" fill="#3a1010"/>
+        <!-- Head -->
+        <circle cx="29" cy="18" r="8" fill="#3a1010" stroke="#ff4466" stroke-width="1.2"/>
+        <!-- Hair / style -->
+        <path d="M21,17 Q22,10 29,10 Q36,10 37,17" fill="#ff4466" opacity=".5"/>
+        <!-- Face smile BIG -->
+        <path d="M25,19 Q29,24 33,19" stroke="#ff6688" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        <!-- Eyes sparkle -->
+        <circle cx="26" cy="16" r="1.5" fill="#ff4466"/>
+        <circle cx="32" cy="16" r="1.5" fill="#ff4466"/>
+        <circle cx="26.5" cy="15.5" r=".5" fill="white" opacity=".8"/>
+        <circle cx="32.5" cy="15.5" r=".5" fill="white" opacity=".8"/>
+        <!-- Arms raised -->
+        <line x1="18" y1="40" x2="8" y2="30" stroke="#ff4466" stroke-width="3" stroke-linecap="round"/>
+        <line x1="34" y1="36" x2="44" y2="28" stroke="#ff4466" stroke-width="3" stroke-linecap="round"/>
+        <!-- Hands star -->
+        <circle cx="7" cy="28" r="3" fill="#ff4466" opacity=".6"/>
+        <circle cx="45" cy="27" r="3" fill="#ff4466" opacity=".6"/>
+      </g>
+      <!-- Check badge -->
+      <g class="check3d">
+        <circle cx="48" cy="14" r="8" fill="#3a1010" stroke="#ff4466" stroke-width="1.2"/>
+        <path d="M44,14 L47,17 L52,10" stroke="#ff6688" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <!-- Confetti sparks -->
+      <circle cx="12" cy="12" r="2" fill="#ff4466" opacity=".7"><animate attributeName="opacity" values=".7;.1;.7" dur="1s" repeatCount="indefinite"/></circle>
+      <circle cx="8" cy="22" r="1.5" fill="#ffaa00" opacity=".6"><animate attributeName="opacity" values=".6;1;.6" dur=".8s" repeatCount="indefinite"/></circle>
+      <circle cx="16" cy="8" r="1.2" fill="#ff88cc" opacity=".5"><animate attributeName="opacity" values=".5;1;.5" dur="1.3s" repeatCount="indefinite"/></circle>
+      <circle cx="50" cy="28" r="1.5" fill="#ffcc00" opacity=".6"><animate attributeName="opacity" values=".6;.1;.6" dur=".9s" repeatCount="indefinite"/></circle>
+    </svg>
+  </div>
+  <div class="step-label">Customer<br>Delivered</div>
+</div>
+```
+
+  </div><!-- end chain-wrapper -->
+</div><!-- end scene -->
+
+<script>
+  const pkg       = document.getElementById('pkg');
+  const statusEl  = document.getElementById('statusText');
+  const scene     = document.querySelector('.scene');
+  const boxes     = Array.from({length:9}, (_,i) => document.getElementById('box'+i));
+  const steps     = document.querySelectorAll('.step[data-label]');
+  const labels    = Array.from(steps).map(s => s.dataset.label);
+
+  const PAUSE_MS  = 720;
+  const TRAVEL_MS = 920;
+
+  function getCenter(el) {
+    const r  = el.getBoundingClientRect();
+    const sr = scene.getBoundingClientRect();
+    return { x: r.left + r.width/2 - sr.left, y: r.top + r.height/2 - sr.top };
+  }
+
+  function travel(fx, fy, tx, ty, ms) {
+    return new Promise(resolve => {
+      const arcY = Math.min(fy,ty) - 30;
+      const mx   = (fx+tx)/2;
+      const t0   = performance.now();
+      function frame(now) {
+        const t = Math.min((now-t0)/ms, 1);
+        const u = 1-t;
+        const x = u*u*fx + 2*u*t*mx + t*t*tx;
+        const y = u*u*fy + 2*u*t*arcY + t*t*ty;
+        const rot   = (t-.5)*22;
+        const scale = 1 + .18*Math.sin(t*Math.PI);
+        pkg.style.left      = x+'px';
+        pkg.style.top       = y+'px';
+        pkg.style.transform = `translate(-50%,-50%) rotate(${rot}deg) scale(${scale})`;
+        t<1 ? requestAnimationFrame(frame) : resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  function arrive(el, label, ms) {
+    return new Promise(resolve => {
+      el.classList.add('hit');
+      statusEl.textContent = label;
+      const c  = getCenter(el);
+      const t0 = performance.now();
+      function frame(now) {
+        const t  = Math.min((now-t0)/ms, 1);
+        const dy = -14*Math.sin(t*Math.PI);
+        const sc = 1 + .12*Math.sin(t*Math.PI);
+        pkg.style.top       = (c.y+dy)+'px';
+        pkg.style.transform = `translate(-50%,-50%) rotate(0deg) scale(${sc})`;
+        if(t<1) requestAnimationFrame(frame);
+        else { el.classList.remove('hit'); resolve(); }
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  async function loop() {
+    while(true) {
+      const c0 = getCenter(boxes[0]);
+      pkg.style.transition='';
+      pkg.style.left=c0.x+'px'; pkg.style.top=c0.y+'px';
+      pkg.style.transform='translate(-50%,-50%)';
+      pkg.style.opacity='1';
+
+      for(let i=0;i<9;i++){
+        const c = getCenter(boxes[i]);
+        if(i>0){
+          const p = getCenter(boxes[i-1]);
+          await travel(p.x,p.y,c.x,c.y,TRAVEL_MS);
+        }
+        pkg.style.left=c.x+'px'; pkg.style.top=c.y+'px';
+        await arrive(boxes[i], labels[i], PAUSE_MS);
+      }
+
+      statusEl.textContent='New shipment starting…';
+      pkg.style.transition='opacity .35s';
+      pkg.style.opacity='0';
+      await new Promise(r=>setTimeout(r,600));
+      pkg.style.transition='';
+    }
+  }
+
+  window.addEventListener('load', ()=>setTimeout(loop, 950));
+</script>
+
+</body>
+</html>
